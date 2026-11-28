@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Nanocode</title>
+  <style>
+    :root {
+      --bg: #11130f;
+      --bg-2: #191c16;
+      --panel: #1e221b;
+      --line: #2c3228;
+      --ink: #ece7dc;
+      --muted: #9a9486;
+      --accent: #c8e86a;
+      --accent-ink: #1a2208;
+      --you: #2a3124;
+      --err: #ff7a6a;
+      --err-bg: #3a1c18;
+      --radius: 14px;
+      --side: 280px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.45 "Segoe UI", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif; }
+    button, textarea, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--accent); }
+    #app { height: 100%; }
+
+    /* --- token gate --- */
+    #gate { min-height: 100%; display: grid; place-items: center; padding: 24px; }
+    #gate .card { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 28px 24px 24px; }
+    #gate h1 { font-size: 1.35rem; font-weight: 650; margin: 0 0 6px; letter-spacing: -0.02em; }
+    #gate p { margin: 0 0 18px; color: var(--muted); }
+    #gate label { display: block; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+    #gate input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; outline: none; }
+    #gate input:focus { border-color: var(--accent); }
+    #gate button { margin-top: 14px; width: 100%; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 12px; font-weight: 650; }
+    #gate button:disabled { opacity: 0.6; cursor: default; }
+
+    /* --- shell --- */
+    #shell { display: none; height: 100%; }
+    #shell.open { display: flex; }
+    #sidebar { width: var(--side); flex: 0 0 var(--side); background: var(--bg-2); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+    #sidebar header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 14px 12px; }
+    #sidebar h1 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: -0.02em; }
+    #sessions { flex: 1; overflow: auto; padding: 4px 8px 16px; }
+    .session { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 10px; padding: 10px 10px; color: var(--ink); }
+    .session:hover { background: var(--you); }
+    .session.active { background: var(--you); outline: 1px solid var(--line); }
+    .session .title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .session .meta { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+    #sidebar footer { border-top: 1px solid var(--line); padding: 12px 14px 16px; font-size: 12px; color: var(--muted); }
+    #sidebar footer strong { color: var(--ink); font-weight: 550; }
+    .linkish { background: none; border: 0; padding: 0; color: var(--accent); font-size: 12px; margin-top: 6px; }
+
+    .icon-btn, .primary { border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 600; }
+    .icon-btn { background: var(--panel); border: 1px solid var(--line); }
+    .primary { background: var(--accent); color: var(--accent-ink); }
+    .primary:disabled, .icon-btn:disabled { opacity: 0.55; cursor: default; }
+
+    main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+    #top { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); min-height: 56px; }
+    #menu { display: none; }
+    #top h2 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #messages { flex: 1; overflow: auto; padding: 20px 16px 8px; display: flex; flex-direction: column; gap: 14px; }
+    .empty { margin: auto; text-align: center; color: var(--muted); max-width: 280px; }
+    .msg { max-width: min(720px, 100%); }
+    .msg.you { align-self: flex-end; background: var(--you); border-radius: 16px 16px 4px 16px; padding: 10px 14px; }
+    .msg.agent { align-self: flex-start; padding: 2px 0; width: min(720px, 100%); }
+    .who { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+    .msg .body { overflow-wrap: anywhere; }
+    .msg .body p { margin: 0 0 0.7em; }
+    .msg .body p:last-child { margin-bottom: 0; }
+    .msg .body pre { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; font-size: 13px; }
+    .msg .body code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    .msg .body :not(pre) > code { background: var(--bg); border-radius: 4px; padding: 1px 5px; }
+    .msg .body ul, .msg .body ol { margin: 0 0 0.7em; padding-left: 1.3em; }
+    .msg .pending { color: var(--muted); font-style: italic; }
+    #banner { display: none; margin: 0 16px 0; background: var(--err-bg); color: var(--err); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+    #banner.show { display: block; }
+    #composer { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+    #composer form { display: flex; gap: 8px; align-items: flex-end; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 8px 8px 8px 14px; }
+    #composer textarea { flex: 1; resize: none; border: 0; background: transparent; outline: none; max-height: 160px; min-height: 24px; padding: 8px 0; }
+    #shade { display: none; }
+    @media (max-width: 800px) {
+      #menu { display: inline-flex; }
+      #sidebar { position: fixed; inset: 0 auto 0 0; z-index: 4; transform: translateX(-105%); transition: transform 0.2s ease; }
+      #shell.drawer #sidebar { transform: none; }
+      #shade { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 3; }
+      #shell.drawer #shade { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <section id="gate">
+      <form class="card" id="token-form">
+        <h1>Nanocode</h1>
+        <p>Enter the agent token once. It stays in this browser and is sent as a bearer token — never to another site.</p>
+        <label for="token">Agent token</label>
+        <input id="token" name="token" type="password" autocomplete="off" spellcheck="false" required />
+        <p id="gate-error" hidden></p>
+        <button type="submit" id="token-go">Continue</button>
+      </form>
+    </section>
+    <div id="shell">
+      <div id="shade"></div>
+      <aside id="sidebar">
+        <header>
+          <h1>Chats</h1>
+          <button class="primary" id="new-chat" type="button">New chat</button>
+        </header>
+        <nav id="sessions"></nav>
+        <footer>
+          <div id="model-line"></div>
+          <button class="linkish" id="change-token" type="button">Change token</button>
+        </footer>
+      </aside>
+      <main>
+        <div id="top">
+          <button class="icon-btn" id="menu" type="button" aria-label="Open chats">Menu</button>
+          <h2 id="heading">New chat</h2>
+        </div>
+        <div id="messages"></div>
+        <div id="banner" role="alert"></div>
+        <div id="composer">
+          <form id="send-form">
+            <textarea id="prompt" rows="1" placeholder="Message the agent…" autocomplete="off"></textarea>
+            <button class="primary" id="send" type="submit">Send</button>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script>
+    const TOKEN_KEY = 'nanocode-agent-token'
+    const $ = (id) => document.getElementById(id)
+    const state = { token: localStorage.getItem(TOKEN_KEY) || '', sessions: [], current: null, info: null, sending: false }
+
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+    const inlineFormat = (escaped) => {
+      const parts = escaped.split(/(`[^`]+`)/g)
+      return parts.map((part, i) => {
+        if (i % 2 === 1) return '<code>' + part.slice(1, -1) + '</code>'
+        return part
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
+          .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, (_, text, href) => {
+            try {
+              const url = new URL(href.replace(/&amp;/g, '&'))
+              if (url.protocol !== 'http:' && url.protocol !== 'https:') return text
+              return '<a href="' + escapeHtml(url.href) + '" target="_blank" rel="noopener noreferrer">' + text + '</a>'
+            } catch { return text }
+          })
+      }).join('')
+    }
+
+    const renderMarkdown = (source) => {
+      const chunks = String(source ?? '').split(/```/)
+      let html = ''
+      chunks.forEach((chunk, index) => {
+        if (index % 2 === 1) {
+          const newline = chunk.indexOf('\n')
+          const code = escapeHtml(newline === -1 ? chunk : chunk.slice(newline + 1).replace(/\n$/, ''))
+          html += '<pre><code>' + code + '</code></pre>'
+          return
+        }
+        const lines = escapeHtml(chunk).split('\n')
+        let buffer = []
+        let kind = null
+        const flush = () => {
+          if (!buffer.length) return
+          if (kind === 'ul') html += '<ul>' + buffer.map((item) => '<li>' + inlineFormat(item) + '</li>').join('') + '</ul>'
+          else if (kind === 'ol') html += '<ol>' + buffer.map((item) => '<li>' + inlineFormat(item) + '</li>').join('') + '</ol>'
+          else if (kind === 'quote') html += '<blockquote>' + buffer.map((item) => inlineFormat(item)).join('<br>') + '</blockquote>'
+          else html += '<p>' + buffer.map((item) => inlineFormat(item)).join('<br>') + '</p>'
+          buffer = []
+          kind = null
+        }
+        for (const line of lines) {
+          const heading = line.match(/^(#{1,6})\s+(.+)$/)
+          const ul = line.match(/^[-*]\s+(.+)$/)
+          const ol = line.match(/^\d+\.\s+(.+)$/)
+          const quote = line.match(/^&gt;\s?(.*)$/)
+          if (heading) { flush(); html += '<h' + heading[1].length + '>' + inlineFormat(heading[2]) + '</h' + heading[1].length + '>'; continue }
+          if (ul) { if (kind !== 'ul') flush(); kind = 'ul'; buffer.push(ul[1]); continue }
+          if (ol) { if (kind !== 'ol') flush(); kind = 'ol'; buffer.push(ol[1]); continue }
+          if (quote) { if (kind !== 'quote') flush(); kind = 'quote'; buffer.push(quote[1]); continue }
+          if (line.trim() === '') { flush(); continue }
+          if (kind && kind !== 'p') flush()
+          kind = 'p'
+          buffer.push(line)
+        }
+        flush()
+      })
+      return html
+    }
+
+    const setBody = (node, text, pending) => {
+      node.replaceChildren()
+      if (pending) {
+        const em = document.createElement('span')
+        em.className = 'pending'
+        em.textContent = text
+        node.append(em)
+        return
+      }
+      const wrap = document.createElement('div')
+      wrap.innerHTML = renderMarkdown(text)
+      node.append(wrap)
+    }
+
+    const showError = (message) => {
+      const banner = $('banner')
+      if (!message) { banner.classList.remove('show'); banner.textContent = ''; return }
+      banner.textContent = message
+      banner.classList.add('show')
+    }
+
+    const api = async (method, path, body) => {
+      const res = await fetch(path, {
+        method,
+        headers: { authorization: 'Bearer ' + state.token, 'content-type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+      const text = await res.text()
+      let data = null
+      try { data = text ? JSON.parse(text) : null } catch { data = { error: text || res.statusText } }
+      if (res.status === 401) {
+        forgetToken()
+        const err = new Error(data?.error || 'unauthorized')
+        err.status = 401
+        throw err
+      }
+      if (!res.ok && res.status !== 202) {
+        const err = new Error(data?.error || ('request failed (' + res.status + ')'))
+        err.status = res.status
+        err.data = data
+        throw err
+      }
+      return { status: res.status, body: data }
+    }
+
+    const forgetToken = () => {
+      state.token = ''
+      localStorage.removeItem(TOKEN_KEY)
+      $('shell').classList.remove('open', 'drawer')
+      $('gate').style.display = ''
+    }
+
+    const saveToken = (token) => {
+      state.token = token
+      localStorage.setItem(TOKEN_KEY, token)
+    }
+
+    const closeDrawer = () => $('shell').classList.remove('drawer')
+
+    const shortDate = (value) => {
+      if (!value) return ''
+      const date = new Date(value)
+      return isNaN(date) ? '' : date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    }
+
+    const renderSessions = () => {
+      const nav = $('sessions')
+      nav.replaceChildren()
+      if (!state.sessions.length) {
+        const empty = document.createElement('p')
+        empty.className = 'empty'
+        empty.style.margin = '16px 8px'
+        empty.textContent = 'No chats yet.'
+        nav.append(empty)
+        return
+      }
+      for (const session of state.sessions) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'session' + (state.current === session.session_id ? ' active' : '')
+        button.dataset.id = session.session_id
+        const title = document.createElement('span')
+        title.className = 'title'
+        title.textContent = session.title?.trim() || 'New chat'
+        const meta = document.createElement('span')
+        meta.className = 'meta'
+        meta.textContent = shortDate(session.created_at)
+        button.append(title, meta)
+        button.addEventListener('click', () => openSession(session.session_id))
+        nav.append(button)
+      }
+    }
+
+    const renderMessages = (turns) => {
+      const box = $('messages')
+      box.replaceChildren()
+      if (!turns?.length) {
+        const empty = document.createElement('div')
+        empty.className = 'empty'
+        empty.textContent = 'Send a message to start this chat.'
+        box.append(empty)
+        return
+      }
+      for (const turn of turns) {
+        if (turn.prompt) box.append(messageEl('you', 'You', turn.prompt))
+        if (turn.final_message) box.append(messageEl('agent', 'Agent', turn.final_message))
+        else if (turn.status && turn.status !== 'completed') box.append(messageEl('agent', 'Agent', 'Working…', true))
+      }
+      box.scrollTop = box.scrollHeight
+    }
+
+    const messageEl = (role, who, text, pending) => {
+      const el = document.createElement('article')
+      el.className = 'msg ' + role
+      const label = document.createElement('div')
+      label.className = 'who'
+      label.textContent = who
+      const body = document.createElement('div')
+      body.className = 'body'
+      setBody(body, text, pending)
+      if (role === 'you') el.append(body)
+      else el.append(label, body)
+      return el
+    }
+
+    const loadSessions = async () => {
+      const { body } = await api('GET', '/v1/sessions')
+      state.sessions = body.sessions || []
+      renderSessions()
+    }
+
+    const openSession = async (id) => {
+      state.current = id
+      closeDrawer()
+      renderSessions()
+      const { body } = await api('GET', '/v1/sessions/' + id)
+      const title = body.turns?.find((turn) => turn.prompt)?.prompt || 'New chat'
+      $('heading').textContent = title
+      renderMessages(body.turns || [])
+      showError('')
+    }
+
+    const newChat = async () => {
+      showError('')
+      const { body } = await api('POST', '/v1/sessions', {})
+      await loadSessions()
+      await openSession(body.session_id)
+      $('prompt').focus()
+    }
+
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+    const pollTurn = async (sessionId, requestId) => {
+      for (;;) {
+        const { status, body } = await api('GET', '/v1/sessions/' + sessionId + '/turns/' + requestId)
+        if (status !== 202) return body
+        await sleep(1000)
+      }
+    }
+
+    const sendPrompt = async (text) => {
+      if (state.sending) return
+      const prompt = text.trim()
+      if (!prompt) return
+      showError('')
+      state.sending = true
+      $('send').disabled = true
+      try {
+        if (!state.current) {
+          const created = await api('POST', '/v1/sessions', {})
+          state.current = created.body.session_id
+        }
+        const sessionId = state.current
+        if ($('messages').querySelector('.empty')) $('messages').replaceChildren()
+        $('messages').append(messageEl('you', 'You', prompt))
+        const pending = messageEl('agent', 'Agent', 'Working…', true)
+        $('messages').append(pending)
+        $('messages').scrollTop = $('messages').scrollHeight
+        const requestId = crypto.randomUUID()
+        const posted = await api('POST', '/v1/sessions/' + sessionId + '/turns', { prompt, request_id: requestId })
+        const turn = posted.status === 202 ? await pollTurn(sessionId, requestId) : posted.body
+        const bubble = pending.querySelector('.body')
+        if (turn.status === 'failed' || turn.status === 'cancelled') {
+          setBody(bubble, turn.final_message || ('Turn ' + turn.status), false)
+          showError('The turn ended with status ' + turn.status + '.')
+        } else {
+          setBody(bubble, turn.final_message || '(no reply)', false)
+        }
+        await loadSessions()
+        renderSessions()
+        const first = state.sessions.find((session) => session.session_id === sessionId)
+        if (first?.title) $('heading').textContent = first.title
+        $('messages').scrollTop = $('messages').scrollHeight
+      } catch (error) {
+        showError(error.message || String(error))
+      } finally {
+        state.sending = false
+        $('send').disabled = false
+        $('prompt').focus()
+      }
+    }
+
+    const enterApp = async () => {
+      $('gate-error').hidden = true
+      try {
+        state.info = (await api('GET', '/v1/info')).body
+        $('model-line').innerHTML = 'Running <strong>' + escapeHtml(state.info.provider) + '</strong> · ' + escapeHtml(state.info.model)
+        $('gate').style.display = 'none'
+        $('shell').classList.add('open')
+        await loadSessions()
+        if (state.sessions[0]) await openSession(state.sessions[0].session_id)
+        else {
+          state.current = null
+          $('heading').textContent = 'New chat'
+          renderMessages([])
+        }
+      } catch (error) {
+        const node = $('gate-error')
+        node.hidden = false
+        node.style.color = 'var(--err)'
+        node.textContent = error.status === 401 ? 'That token was not accepted.' : (error.message || String(error))
+        if (error.status === 401) forgetToken()
+      }
+    }
+
+    $('token-form').addEventListener('submit', (event) => {
+      event.preventDefault()
+      const token = $('token').value.trim()
+      if (!token) return
+      saveToken(token)
+      enterApp()
+    })
+    $('change-token').addEventListener('click', () => { forgetToken(); $('token').value = ''; $('token').focus() })
+    $('new-chat').addEventListener('click', () => newChat().catch((error) => showError(error.message)))
+    $('menu').addEventListener('click', () => $('shell').classList.add('drawer'))
+    $('shade').addEventListener('click', closeDrawer)
+    $('send-form').addEventListener('submit', (event) => {
+      event.preventDefault()
+      const text = $('prompt').value
+      $('prompt').value = ''
+      $('prompt').style.height = 'auto'
+      sendPrompt(text)
+    })
+    $('prompt').addEventListener('input', () => {
+      const area = $('prompt')
+      area.style.height = 'auto'
+      area.style.height = Math.min(area.scrollHeight, 160) + 'px'
+    })
+    $('prompt').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault()
+        $('send-form').requestSubmit()
+      }
+    })
+
+    if (state.token) enterApp()
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "nanocode-terminum",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Durable nanocode agent server (Postgres-journaled sessions and a web chat UI) for Terminum Cloud",
+  "engines": { "node": ">=22.18" },
+  "scripts": { "start": "node server.mjs", "test": "node test/smoke.mjs && node test/provider.mjs && node test/crash.mjs" },
+  "dependencies": {
+    "nanocode-ts": "https://github.com/nanocodexyz/nanocode-ts/releases/download/build-9bf3261/nanocode-ts-9bf3261.tgz",
+    "postgres": "4.1.1"
+  }
+}
